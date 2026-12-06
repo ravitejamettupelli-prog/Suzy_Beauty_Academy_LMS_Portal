@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SUZY Beauty Academy LMS</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#faf6ff;--card:#fff;--ink:#231433;--mut:#6e5f80;--pri:#6a1b9a;--pri2:#d1b3e6;--line:#e7dcf1;--ok:#1b8a5a;--bad:#c0392b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150d1f;--card:#20142e;--ink:#f3eafc;--mut:#b9a6cc;--pri:#c58af0;--pri2:#4a2a69;--line:#33224a;--ok:#4cd39a;--bad:#ff7a6b;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;line-height:1.5}
+h1,h2,h3{font-weight:600;margin:.2em 0}
+button,input,select{font:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.logo{font-size:1.3rem;color:var(--pri);font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:999px;padding:10px 20px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+.btn.sm{padding:5px 12px;font-size:.85rem}
+.hero{text-align:center;padding:60px 10px 30px}
+.hero h1{font-size:clamp(2rem,6vw,3.2rem)}
+.hero p{color:var(--mut);max-width:560px;margin:10px auto 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card .big{font-size:1.8rem;color:var(--pri)}
+.mut{color:var(--mut);font-size:.9rem}
+.login{max-width:380px;margin:50px auto}
+.login input,.row input,.row select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:6px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end;margin-bottom:12px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri)}
+a{color:var(--pri)}a.btn{text-decoration:none;display:inline-block}.btn[disabled]{opacity:.5;cursor:not-allowed}
+footer{text-align:center;color:var(--mut);padding:30px;font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="top"><div class="logo" onclick="logoTap()" style="cursor:default;user-select:none">✿ SUZY Beauty Academy</div><div id="nav"></div></div>
+<div class="wrap" id="app"></div>
+<footer>© 2026 SUZY Beauty Academy. All rights reserved.</footer>
+<script>
+const KEY='glow_lms_v1';
+const seed={admin:{user:'admin',pass:'admin123'},
+students:[{id:'BA001',name:'Priya Sharma',email:'priya@example.com',recLink:'',matLink:'',pass:'1234',course:'Makeup Artistry',total:30000,pays:[{d:'2026-10-01',a:15000}]}],
+attendance:{'2026-11-03':{BA001:'P'}},
+results:[{sid:'BA001',exam:'Bridal Makeup Test',marks:82,max:100,date:'2026-10-20'}],
+recs:[{title:'Skin Prep Basics',course:'Makeup Artistry',url:'https://example.com/video1',date:'2026-10-10'}],
+classLink:'https://meet.google.com/'};
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db)db=seed;
+let ses=null,tab='students',mode='student',view='home';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+const today=()=>new Date().toISOString().slice(0,10);
+const paid=s=>s.pays.reduce((a,p)=>a+p.a,0);
+function att(sid){let p=0,t=0;for(const d in db.attendance){const v=db.attendance[d][sid];if(v){t++;if(v==='P')p++}}return{p,t,pct:t?Math.round(p/t*100):0}}
+function nav(){$('#nav').innerHTML=ses?`<span class="mut">${esc(ses.name||'Admin')}</span> <button class="btn alt sm" onclick="logout()">Logout</button>`:''}
+function go(v,m){view=v;if(m)mode=m;render()}
+function logout(){ses=null;view='home';try{localStorage.removeItem(SK)}catch(e){}render()}
+function render(){nav();
+ if(ses&&ses.role==='admin')return admin();
+ if(ses)return student();
+ if(view==='login')return loginView();
+ if(view==='signup')return signupView();
+ $('#app').innerHTML=`<div class="hero"><p class="mut">Welcome to SUZY Beauty Academy</p><h1>Beauty Academy Learning Management System</h1><p>Sign in to see your live classes, recordings, attendance, fee status and exam results — all in one place.</p><button class="btn" onclick="go('login','student')">Student Login</button> <button class="btn alt" onclick="go('signup')">Create Account</button></div>
+ <div class="grid"><div class="card"><div class="big">📅</div><h3>Attendance</h3><p class="mut">Track your daily attendance</p></div><div class="card"><div class="big">🎥</div><h3>Recordings</h3><p class="mut">Watch class recordings anytime</p></div><div class="card"><div class="big">💳</div><h3>Fees</h3><p class="mut">See payments and balance</p></div><div class="card"><div class="big">📝</div><h3>Results</h3><p class="mut">Check your exam performance</p></div></div>`}
+function loginView(){const a=mode==='admin';
+ $('#app').innerHTML=`<div class="card login"><h2>${a?'Admin':'Student'} Login</h2>
+ <input id="u" placeholder="${a?'Username':'Email or Student ID'}"><input id="p" type="password" placeholder="Password">
+ <p id="err" class="bad"></p><button class="btn" onclick="doLogin()">Sign in</button> <button class="btn alt" onclick="go('home')">Back</button>${a?'':'<p class="mut">New student? <a href="#" onclick="go(\'signup\');return false">Create account</a></p>'}</div>`}
+function signupView(){$('#app').innerHTML=`<div class="card login"><h2>Create Student Account</h2><p class="mut">Use the email where you want your Drive access.</p><input id="sn" placeholder="Full name"><input id="se" type="email" placeholder="Email (Gmail)"><input id="sp" type="password" placeholder="Create password (min 6)"><p id="err" class="bad"></p><button class="btn" onclick="doSignup()">Sign up</button> <button class="btn alt" onclick="go('home')">Back</button></div>`}
+function doSignup(){const n=$('#sn').value.trim(),e=$('#se').value.trim().toLowerCase(),p=$('#sp').value;const E=m=>$('#err').textContent=m;
+ if(!n)return E('Enter your name.');if(!/^\S+@\S+\.\S+$/.test(e))return E('Enter a valid email.');if(p.length<6)return E('Password must be at least 6 characters.');
+ if(db.students.some(s=>(s.email||'').toLowerCase()===e))return E('This email is already registered.');
+ let k=db.students.length+1,id;do{id='BA'+String(k++).padStart(3,'0')}while(db.students.some(s=>s.id===id));
+ db.students.push({id,name:n,email:e,pass:p,course:'',total:0,pays:[],recLink:'',matLink:''});save();ses={role:'student',id,name:n};remember(id);render()}
+function doLogin(){const u=$('#u').value.trim(),p=$('#p').value;
+ if(mode==='admin'){if(u===db.admin.user&&p===db.admin.pass){ses={role:'admin'};tab='students';return render()}}
+ else{const s=db.students.find(x=>(x.id.toLowerCase()===u.toLowerCase()||(x.email||'').toLowerCase()===u.toLowerCase())&&x.pass===p);if(s){ses={role:'student',id:s.id,name:s.name};remember(s.id);return render()}}
+ $('#err').textContent='Invalid credentials.'}
+function dbtn(u,l){return /^https:\/\//.test(u||'')?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`:`<button class="btn alt" disabled>${l} — not shared yet</button>`}
+function student(){const s=db.students.find(x=>x.id===ses.id),a=att(s.id),bal=s.total-paid(s);
+ const rs=db.results.filter(r=>r.sid===s.id);
+ $('#app').innerHTML=`<h2>Hello, ${esc(s.name)}</h2><p class="mut">${esc(s.course||'Course not assigned yet')} · ID ${esc(s.id)} · ${esc(s.email)}</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">${dbtn(s.recLink,'🎥 Drive Recordings')}${dbtn(s.matLink,'📚 Drive Materials')}</div>
+ <div class="grid"><div class="card"><div class="mut">Attendance</div><div class="big">${a.pct}%</div><div class="bar"><i style="width:${a.pct}%"></i></div><div class="mut">${a.p}/${a.t} classes</div></div>
+ <div class="card"><div class="mut">Fee Balance</div><div class="big ${bal>0?'bad':'ok'}">${inr(bal)}</div><div class="mut">Paid ${inr(paid(s))} of ${inr(s.total)}</div></div>
+ <div class="card"><div class="mut">Live Class</div><p><a href="${esc(db.classLink)}" target="_blank" rel="noopener">Join online class →</a></p></div></div>
+ <div class="card"><h3>My Results</h3><div class="scroll"><table><tr><th>Exam</th><th>Date</th><th>Marks</th></tr>${rs.map(r=>`<tr><td>${esc(r.exam)}</td><td>${esc(r.date)}</td><td>${r.marks}/${r.max}</td></tr>`).join('')||'<tr><td colspan=3 class="mut">No results yet</td></tr>'}</table></div></div>
+ <div class="card" style="margin-top:14px"><h3>Class Recordings</h3>${db.recs.filter(r=>r.course===s.course).map(r=>`<p>🎥 <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a> <span class="mut">${esc(r.date)}</span></p>`).join('')||'<p class="mut">No recordings yet</p>'}</div>
+ <div class="card" style="margin-top:14px"><h3>Payment History</h3>${s.pays.map(p=>`<p>${esc(p.d)} — ${inr(p.a)}${p.note?' ('+esc(p.note)+')':''}</p>`).join('')||'<p class="mut">No payments yet</p>'}</div>`}
+function admin(){
+ const T=[['students','Students'],['attendance','Attendance'],['fees','Fees'],['results','Results'],['recs','Recordings'],['drive','Access & Drive'],['settings','Settings']];
+ $('#app').innerHTML=`<h2>Admin Dashboard</h2><div class="tabs">${T.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';armed=null;render()">${t[1]}</button>`).join('')}</div><div id="pane"></div>`;
+ const P=$('#pane'),opts=db.students.map(s=>`<option value="${esc(s.id)}">${esc(s.id)} – ${esc(s.name)}</option>`).join('');
+ if(tab==='students')P.innerHTML=`<div class="card"><h3>Add Student</h3><div class="row"><input id="a1" placeholder="Student ID"><input id="a2" placeholder="Name"><input id="a3" placeholder="Course"><input id="a4" type="number" placeholder="Total fee"><input id="a5" placeholder="Password"><button class="btn" onclick="addS()">Add</button></div></div>
+ <div class="card scroll" style="margin-top:14px"><table><tr><th>ID</th><th>Name</th><th>Course</th><th>Password</th><th></th></tr>${db.students.map(s=>`<tr><td>${esc(s.id)}</td><td>${esc(s.name)}</td><td>${esc(s.course)}</td><td>${esc(s.pass)}</td><td><button class="btn alt sm" onclick="delS('${esc(s.id)}')">${armed==='s'+s.id?'Click again to confirm':'Delete'}</button></td></tr>`).join('')}</table></div>`;
+ if(tab==='attendance'){window.ad=window.ad||today();const m=db.attendance[ad]||{};
+  P.innerHTML=`<div class="card"><div class="row"><div><label class="mut">Date</label><input id="ad" type="date" value="${ad}" onchange="ad=this.value;render()"></div></div>
+  <table>${db.students.map(s=>`<tr><td>${esc(s.name)}</td><td><select onchange="mark('${esc(s.id)}',this.value)"><option value="">—</option><option value="P" ${m[s.id]==='P'?'selected':''}>Present</option><option value="A" ${m[s.id]==='A'?'selected':''}>Absent</option></select></td><td class="mut">${att(s.id).pct}% overall</td></tr>`).join('')}</table></div>`}
+ if(tab==='fees')P.innerHTML=`<div class="card"><h3>Record Payment</h3><div class="row"><select id="f1">${opts}</select><input id="f2" type="number" placeholder="Amount"><input id="f3" type="date" value="${today()}"><button class="btn" onclick="addPay()">Add</button></div></div>
+ <div class="card scroll" style="margin-top:14px"><table><tr><th>Student</th><th>Total fee (₹)</th><th>Paid (₹)</th><th>Balance</th><th></th></tr>${db.students.map((s,i)=>{const b=s.total-paid(s);return `<tr><td>${esc(s.name)}</td><td><input id="ft${i}" type="number" value="${s.total}" style="width:110px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></td><td><input id="fp${i}" type="number" value="${paid(s)}" style="width:110px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></td><td class="${b>0?'bad':'ok'}">${inr(b)}</td><td><button class="btn sm" onclick="saveFee(${i})">Save</button></td></tr>`}).join('')}</table></div>
+ <div class="card" style="margin-top:14px"><h3>Payment history</h3>${db.students.map((s,i)=>s.pays.map((p,j)=>`<p>${esc(s.name)} — ${esc(p.d)} — ${inr(p.a)}${p.note?' ('+esc(p.note)+')':''} <button class="btn alt sm" onclick="delPay(${i},${j})">${armed==='p'+i+'_'+j?'Click again to confirm':'Remove'}</button></p>`).join('')).join('')||'<p class="mut">No payments yet</p>'}</div>`;
+ if(tab==='results')P.innerHTML=`<div class="card"><h3>Add Result</h3><div class="row"><select id="r1">${opts}</select><input id="r2" placeholder="Exam name"><input id="r3" type="number" placeholder="Marks"><input id="r4" type="number" placeholder="Out of" value="100"><button class="btn" onclick="addR()">Add</button></div></div>
+ <div class="card scroll" style="margin-top:14px"><table><tr><th>Student</th><th>Exam</th><th>Marks</th><th></th></tr>${db.results.map((r,i)=>`<tr><td>${esc(r.sid)}</td><td>${esc(r.exam)}</td><td>${r.marks}/${r.max}</td><td><button class="btn alt sm" onclick="db.results.splice(${i},1);save();render()">Remove</button></td></tr>`).join('')}</table></div>`;
+ if(tab==='settings')P.innerHTML=`<div class="card"><h3>Change admin login</h3><div class="row"><input id="nu" placeholder="New username" value="${esc(db.admin.user)}"><input id="np" type="password" placeholder="New password (min 8)"><button class="btn" onclick="saveAdm()">Save</button></div><p class="mut">Your private admin link: add <b>${SECRET}</b> to the end of this page's address, or tap the logo 5 times quickly. Keep this to yourself.</p></div>`;
+ if(tab==='drive')P.innerHTML=`<div class="card"><p class="mut">Step 1: In Google Drive, share the student's folders with their email (Share → add email → Viewer). Step 2: paste each folder link below and Save. The student then sees the Drive buttons on their dashboard.</p></div>`+db.students.map((s,i)=>`<div class="card" style="margin-top:14px"><h3>${esc(s.name)} <span class="mut">${esc(s.id)}</span></h3><div class="row"><input id="de${i}" type="email" placeholder="Email" value="${esc(s.email)}"><input id="dc${i}" placeholder="Course" value="${esc(s.course)}"><input id="dt${i}" type="number" placeholder="Total fee" value="${s.total||''}"></div><div class="row"><input id="dr${i}" placeholder="Drive Recordings folder link" value="${esc(s.recLink)}"><input id="dm${i}" placeholder="Drive Materials folder link" value="${esc(s.matLink)}"></div><button class="btn sm" onclick="saveD(${i})">Save</button> <a class="btn alt sm" href="mailto:${esc(s.email)}?subject=${encodeURIComponent('Your SUZY Beauty Academy Drive access')}&body=${encodeURIComponent('Recordings: '+(s.recLink||'')+'\nMaterials: '+(s.matLink||''))}">Email links</a></div>`).join('');
+ if(tab==='recs')P.innerHTML=`<div class="card"><h3>Live Class Link</h3><div class="row"><input id="cl" value="${esc(db.classLink)}"><button class="btn" onclick="db.classLink=$('#cl').value;save();alert('Saved')">Save</button></div><h3>Add Recording</h3><div class="row"><input id="v1" placeholder="Title"><input id="v2" placeholder="Course name (same as student's)"><input id="v3" placeholder="Video URL"><button class="btn" onclick="addV()">Add</button></div></div>
+ <div class="card" style="margin-top:14px">${db.recs.map((r,i)=>`<p>🎥 ${esc(r.title)} <span class="mut">(${esc(r.course)})</span> <button class="btn alt sm" onclick="db.recs.splice(${i},1);save();render()">Remove</button></p>`).join('')}</div>`}
+function saveFee(i){const s=db.students[i],t=+$('#ft'+i).value,np=+$('#fp'+i).value;if(isNaN(t)||isNaN(np)||t<0||np<0)return alert('Enter valid amounts');s.total=t;const d=np-paid(s);if(d!==0)s.pays.push({d:today(),a:d,note:'Adjustment'});save();render()}
+let armed=null;function ask(k){if(armed===k){armed=null;return true}armed=k;render();return false}
+function delPay(i,j){if(ask('p'+i+'_'+j)){db.students[i].pays.splice(j,1);save();render()}}
+function saveAdm(){const u=$('#nu').value.trim(),p=$('#np').value;if(!u||p.length<8)return alert('Username required; password minimum 8 characters');db.admin={user:u,pass:p};save();alert('Admin login updated')}
+function saveD(i){const s=db.students[i];s.email=$('#de'+i).value.trim().toLowerCase();s.course=$('#dc'+i).value.trim();s.total=+$('#dt'+i).value||0;s.recLink=$('#dr'+i).value.trim();s.matLink=$('#dm'+i).value.trim();save();alert('Saved')}
+function addS(){const id=$('#a1').value.trim(),n=$('#a2').value.trim();if(!id||!n||db.students.some(s=>s.id===id))return alert('Enter a unique ID and name');
+ db.students.push({id,name:n,course:$('#a3').value.trim(),total:+$('#a4').value||0,pass:$('#a5').value||'1234',pays:[]});save();render()}
+function delS(id){if(ask('s'+id)){db.students=db.students.filter(s=>s.id!==id);db.results=db.results.filter(r=>r.sid!==id);save();render()}}
+function mark(id,v){db.attendance[ad]=db.attendance[ad]||{};if(v)db.attendance[ad][id]=v;else delete db.attendance[ad][id];save()}
+function addPay(){const s=db.students.find(x=>x.id===$('#f1').value),a=+$('#f2').value;if(!s||!a)return;s.pays.push({d:$('#f3').value,a});save();render()}
+function addR(){const m=+$('#r3').value;if(!$('#r2').value||isNaN(m))return;db.results.push({sid:$('#r1').value,exam:$('#r2').value,marks:m,max:+$('#r4').value||100,date:today()});save();render()}
+function addV(){if(!$('#v1').value||!$('#v3').value)return;db.recs.push({title:$('#v1').value,course:$('#v2').value,url:$('#v3').value,date:today()});save();render()}
+const SECRET='#gba-staff-9x2k';let taps=0,tt;
+function logoTap(){taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2000);if(taps>=5){taps=0;go('login','admin')}}
+function chk(){if(location.hash===SECRET&&!ses){mode='admin';view='login';render()}}
+window.alert=m=>{let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--pri);color:#fff;padding:10px 18px;border-radius:999px;z-index:99';document.body.appendChild(t)}t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2500)};
+const SK='glow_session_v1';
+function remember(id){try{localStorage.setItem(SK,id)}catch(e){}}
+try{const rid=localStorage.getItem(SK),rs=db.students.find(x=>x.id===rid);if(rs)ses={role:'student',id:rs.id,name:rs.name}}catch(e){}
+render();chk();addEventListener('hashchange',chk);
+</script>
+</body>
+</html>
