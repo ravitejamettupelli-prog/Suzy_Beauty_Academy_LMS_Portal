@@ -5,7 +5,7 @@ create table results(id bigserial primary key, student_id uuid references profil
 create table recordings(id bigserial primary key, title text, course text, url text);
 create table settings(k text primary key, v text);
 
-create function is_admin() returns boolean language sql stable as $$ select lower(coalesce(auth.jwt()->>'email',''))='ravitejamettupelli@gmail.com' $$;
+create function is_admin() returns boolean language sql stable as $$ select lower(coalesce(auth.jwt()->>'email',''))='use your email' $$;
 
 alter table profiles enable row level security;
 alter table payments enable row level security;
